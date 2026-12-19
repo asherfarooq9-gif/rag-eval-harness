@@ -115,9 +115,9 @@ Measured here (offline), 30 items, kappa with 95% bootstrap interval:
 
 | Rater | Property | Agreement | Cohen's kappa | 95% CI |
 |---|---|---|---|---|
-| lexical baseline | faithful | 0.70 | 0.38 | [0.09, 0.67] |
+| lexical baseline | faithful | 0.67 | 0.31 | [0.03, 0.59] |
 | lexical baseline | relevant | 0.70 | 0.21 | [-0.15, 0.59] |
-| fake judge (test double) | faithful | 0.70 | 0.38 | [0.09, 0.67] |
+| fake judge (test double) | faithful | 0.67 | 0.31 | [0.03, 0.59] |
 
 How to read it: the lexical baseline has only fair agreement with me, and it is *meant* to look weak on this set because half the negatives were written to defeat token overlap (it accepts "has a backup battery", "free plan keeps 90 days", "sells anonymised data"). The set is adversarial, so these kappas are pessimistic for ordinary traffic. The labels are one person's (mine), not inter-annotator, and n=30 gives intervals this wide. **No real LLM judge has been calibrated here.** Re-run `calibrate` whenever you change judge model or prompt, and only trust judge numbers if kappa is acceptable for you.
 
@@ -127,19 +127,19 @@ How to read it: the lexical baseline has only fair agreement with me, and it is 
 
 | Metric | 30-word | 120-word | diff (B-A) | 95% paired-bootstrap CI | verdict |
 |---|---|---|---|---|---|
-| Context precision | 0.475 | 0.483 | +0.008 | [-0.083, +0.117] | difference not significant |
+| Context precision | 0.475 | 0.517 | +0.042 | [-0.067, +0.167] | difference not significant |
 | Context recall | 1.000 | 1.000 | 0 | [0, 0] | difference not significant |
 | Faithfulness | 1.000 | 1.000 | 0 | [0, 0] | difference not significant |
-| Answer relevance | 0.702 | 0.736 | +0.033 | [0, +0.100] | difference not significant |
+| Answer relevance | 0.736 | 0.736 | 0 | [0, 0] | difference not significant |
 | Citation correctness | 1.000 | 1.000 | 0 | [0, 0] | difference not significant |
-| Abstention accuracy | 0.867 | 0.867 | 0 | [-0.133, +0.133] | difference not significant |
-| Latency p50 | ~0.2 ms | ~0.6 ms | tiny | CI excludes 0 | statistically detectable, practically irrelevant |
+| Abstention accuracy | 0.933 | 0.833 | -0.100 | [-0.200, 0] | difference not significant |
+| Latency (mean) | ~0.1 ms | ~0.2 ms | +0.08 ms | CI excludes 0 | statistically detectable, practically irrelevant |
 
-**Honest reading:** on this dataset the two chunk sizes are indistinguishable. Do not conclude "chunk size does not matter": 30 questions, one corpus and an extractive generator can only detect large effects, and the CIs above are wide (abstention accuracy: +/-13 points). Other caveats:
+**Honest reading:** on this dataset the two chunk sizes are indistinguishable. Do not conclude "chunk size does not matter": 30 questions, one corpus and an extractive generator can only detect large effects, and the CIs above are wide (abstention accuracy: a 10-point drop whose interval still touches 0). Other caveats:
 
 - Faithfulness 1.0 / hallucination 0 are close to guaranteed because the toy generator copies a sentence from its own contexts. It shows the pipeline works, not that the metric is discriminating (the unit tests and calibration set test that).
 - Context precision is capped near 0.33-0.5 because top-3 retrieval has one gold sentence per question.
-- Faithfulness does not catch an answer that is supported but irrelevant (e.g. the "no phone support" sentence offered for "How much does the Hub cost?"); abstention accuracy does, and that is where the 4 errors per config live (30-word: q14 wrongly refused; a01, a05, a08 answered instead of refusing. 120-word: a01, a02, a05, a10 answered instead of refusing).
+- Faithfulness does not catch an answer that is supported but irrelevant (e.g. the "no phone support" sentence offered for "How much does the Hub cost?"); abstention accuracy does, and that is where the errors live (30-word: a01, a05 answered instead of refusing. 120-word: a01, a02, a05, a09, a10 answered instead of refusing).
 - **The toy's abstention rule was developed on this dataset.** I swept the coverage threshold (0.3-0.6) and added a few generic stopwords after seeing over-refusal, then fixed 0.5. Abstention numbers are therefore in-sample, not a held-out estimate.
 - Latency of an in-process toy says nothing about real systems.
 

@@ -40,7 +40,13 @@ def tokenize(text: str) -> list[str]:
 
 def content_tokens(text: str) -> list[str]:
     """Tokens with stopwords removed; the unit used for overlap-based metrics."""
-    return [t for t in tokenize(text) if t not in STOPWORDS]
+    out = []
+    for raw in _TOKEN_RE.findall(text.lower()):
+        stemmed = stem(raw)
+        # test the raw form too: stemming turns 'does'/'this' into 'doe'/'thi', which would escape
+        if raw not in STOPWORDS and stemmed not in STOPWORDS:
+            out.append(stemmed)
+    return out
 
 
 def is_number(token: str) -> bool:
