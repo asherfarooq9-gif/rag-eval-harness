@@ -1,7 +1,7 @@
 """Serve the toy RAG over HTTP to demo the HTTP adapter: ``python server.py --chunk-words 30``.
 
 POST /query with {"question": "..."} -> {"answer": str, "contexts": [str]}.
-Binds to 127.0.0.1 only and caps the request body: it is a demo, not a production server.
+Binds to 127.0.0.1 unless --host is given; caps the request body. A demo, not production.
 """
 
 from __future__ import annotations
@@ -42,13 +42,18 @@ def make_handler(rag: ToyRag) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def main() -> None:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("--chunk-words", type=int, default=30)
+    ap.add_argument("--host", default="127.0.0.1", help="bind address")
     ap.add_argument("--port", type=int, default=8808)
-    args = ap.parse_args()
-    server = HTTPServer(("127.0.0.1", args.port), make_handler(ToyRag(args.chunk_words)))
-    print(f"toy RAG on http://127.0.0.1:{args.port}/query (chunk_words={args.chunk_words})")
+    return ap.parse_args(argv)
+
+
+def main() -> None:
+    args = parse_args()
+    server = HTTPServer((args.host, args.port), make_handler(ToyRag(args.chunk_words)))
+    print(f"toy RAG on http://{args.host}:{args.port}/query (chunk_words={args.chunk_words})")
     server.serve_forever()
 
 

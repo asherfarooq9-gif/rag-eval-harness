@@ -1,5 +1,7 @@
 """Regression tests for issues found in the security/code review."""
 
+import runpy
+import sys
 from pathlib import Path
 
 import pytest
@@ -96,3 +98,11 @@ def test_cli_usage_error_exits_1_not_2(capsys):
     with pytest.raises(SystemExit) as ei:
         main(["run", "--bogus"])
     assert ei.value.code == 1  # 2 is reserved for "regression gate failed"
+
+
+def test_toy_server_host_is_configurable(monkeypatch):
+    server_path = ROOT / "examples" / "toy_rag" / "server.py"
+    ns = runpy.run_path(str(server_path), run_name="not_main")
+    args = ns["parse_args"](["--host", "0.0.0.0", "--port", "1"])  # noqa: S104
+    assert args.host == "0.0.0.0" and ns["parse_args"]([]).host == "127.0.0.1"  # noqa: S104
+    assert "toy_rag" in sys.modules
