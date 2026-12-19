@@ -53,8 +53,17 @@ def evaluate(
     dataset_name: str,
     judge: JudgeClient | None = None,
     cost_fn: CostFn | None = None,
+    deadline_s: float | None = None,
 ) -> RunResult:
-    results = [_evaluate_item(it, adapter, judge, cost_fn) for it in items]
+    """Evaluate every item. ``deadline_s`` is an optional wall-clock cap for the whole run:
+    items not started in time are recorded as failed (never silently dropped)."""
+    started = time.monotonic()
+    results = []
+    for it in items:
+        if deadline_s is not None and time.monotonic() - started > deadline_s:
+            results.append(_failed(it, f"run deadline of {deadline_s}s exceeded"))
+        else:
+            results.append(_evaluate_item(it, adapter, judge, cost_fn))
     meta = RunMeta(
         name=name,
         dataset=dataset_name,
@@ -67,6 +76,13 @@ def evaluate(
     return RunResult(meta=meta, aggregate=aggregate(results), items=results)
 
 
+def _failed(item: DatasetItem, error: str) -> ItemResult:
+    return ItemResult(
+        id=item.id, question=item.question, answer="", contexts=[], abstained=False,
+        metrics={}, latency_s=None, error=error,
+    )  # fmt: skip
+
+
 def _evaluate_item(
     item: DatasetItem, adapter: Adapter, judge: JudgeClient | None, cost_fn: CostFn | None
 ) -> ItemResult:
@@ -75,10 +91,7 @@ def _evaluate_item(
         resp = adapter.query(item.question)
     except AdapterError as exc:
         log.warning("adapter failed", extra={"ctx": {"id": item.id, "err": str(exc)}})
-        return ItemResult(
-            id=item.id, question=item.question, answer="", contexts=[], abstained=False,
-            metrics={}, latency_s=None, error=str(exc),
-        )  # fmt: skip
+        return _failed(item, str(exc))
     latency = time.perf_counter() - start
     abstained = lexical.is_abstention(resp.answer)
     m: dict[str, float | None] = {"latency_s": latency}

@@ -12,6 +12,7 @@ import ipaddress
 import json
 import re
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
@@ -63,6 +64,7 @@ class HttpAdapter:
         bearer_token: str | None = None,
         client: httpx.Client | None = None,
         allow_insecure_http: bool = False,
+        deadline_s: float | None = 60.0,
     ) -> None:
         parsed = urlparse(url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
@@ -83,10 +85,14 @@ class HttpAdapter:
         port = f":{parsed.port}" if parsed.port else ""
         self.name = f"http:{host}{port}{parsed.path}"
         self._max_bytes = max_bytes
+        self._deadline_s = deadline_s
         self._headers = {"Authorization": f"Bearer {bearer_token}"} if bearer_token else {}
         self._client = client or httpx.Client(timeout=timeout_s, follow_redirects=False)
 
     def query(self, question: str) -> RagResponse:
+        # httpx timeouts are per operation (connect/read/write), so a server that drips one
+        # byte just under the read timeout could stall a run forever; enforce a wall-clock cap
+        started = time.monotonic()
         try:
             with self._client.stream(
                 "POST", self.url, json={"question": question}, headers=self._headers
@@ -96,6 +102,13 @@ class HttpAdapter:
                 body = bytearray()
                 for chunk in resp.iter_bytes():
                     body.extend(chunk)
+                    if (
+                        self._deadline_s is not None
+                        and time.monotonic() - started > self._deadline_s
+                    ):
+                        raise AdapterError(
+                            f"request exceeded total deadline of {self._deadline_s}s"
+                        )
                     if len(body) > self._max_bytes:
                         raise AdapterError(f"response exceeds {self._max_bytes} bytes")
         except httpx.HTTPError as exc:

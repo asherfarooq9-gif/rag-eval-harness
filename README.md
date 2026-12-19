@@ -87,6 +87,8 @@ Answerable items need at least one verbatim gold passage; `should_abstain` items
 | `JUDGE_MODEL` | provider default | override the judge model |
 | `JUDGE_MAX_RETRIES` | 2 | re-asks when judge output is invalid |
 | `HTTP_TIMEOUT_S`, `HTTP_MAX_RESPONSE_BYTES`, `HTTP_BEARER_TOKEN` | 30, 2 MB, unset | HTTP adapter. The token is refused over plain `http://` unless the host is loopback (`localhost`, `127.0.0.0/8`, `::1`) or `run --allow-insecure-http` is given |
+| `HTTP_DEADLINE_S` | 60 | total wall-clock cap per HTTP request (httpx timeouts are per operation, so a slow-drip endpoint could otherwise stall a run). Checked as body chunks arrive; a server that never sends a header byte is still bounded only by `HTTP_TIMEOUT_S` |
+| `RUN_DEADLINE_S` | unset | optional wall-clock cap for a whole run; items not started in time are recorded as failed |
 | `PRICE_IN_PER_1K`, `PRICE_OUT_PER_1K` | 0 | cost estimate prices (USD) |
 | `SEED` | 0 | bootstrap and pairwise-order seed |
 | `LOG_LEVEL` | WARNING | JSON logs on stderr |

@@ -128,3 +128,20 @@ def test_gate_parsing_errors():
 
 def test_adapter_error_type_exported():
     assert issubclass(AdapterError, RuntimeError)
+
+
+def test_run_deadline_marks_remaining_items_failed():
+    import time
+
+    from rag_eval.adapters import CallableAdapter
+
+    def slow(q):
+        time.sleep(0.05)
+        return {"answer": "x", "contexts": []}
+
+    items = [DatasetItem(id=str(i), question="q") for i in range(5)]
+    run = evaluate(items, CallableAdapter(slow), name="n", dataset_name="d", deadline_s=0.06)
+    errs = [r.error for r in run.items]
+    assert len(run.items) == 5 and errs[0] is None
+    assert any(e and "run deadline" in e for e in errs)
+    assert run.aggregate["error_rate"] > 0

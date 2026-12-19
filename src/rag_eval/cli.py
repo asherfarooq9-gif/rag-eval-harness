@@ -64,7 +64,7 @@ def _adapter(args: argparse.Namespace, settings: Settings) -> Adapter:
         )
         return HttpAdapter(
             args.http, settings.http_timeout_s, settings.http_max_response_bytes, token,
-            allow_insecure_http=args.allow_insecure_http,
+            allow_insecure_http=args.allow_insecure_http, deadline_s=settings.http_deadline_s,
         )  # fmt: skip
     print(
         f"notice: importing and running local code from {args.callable!r}"
@@ -110,7 +110,7 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
     cost_fn = make_cost_fn(settings.price_in_per_1k, settings.price_out_per_1k) if priced else None
     run = evaluate(
         items, _adapter(args, settings), name=args.name, dataset_name=path.name,
-        judge=judge, cost_fn=cost_fn,
+        judge=judge, cost_fn=cost_fn, deadline_s=settings.run_deadline_s,
     )  # fmt: skip
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

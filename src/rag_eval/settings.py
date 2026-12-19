@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     judge_timeout_s: float = Field(default=60.0, gt=0)
 
     http_timeout_s: float = Field(default=30.0, gt=0)
+    http_deadline_s: float = Field(default=60.0, gt=0)  # total wall-clock cap per request
+    run_deadline_s: float | None = Field(default=None, gt=0)  # optional cap for a whole run
     http_max_response_bytes: int = Field(default=2_000_000, gt=0)
     http_bearer_token: SecretStr | None = None
 

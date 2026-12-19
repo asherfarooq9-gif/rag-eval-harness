@@ -116,3 +116,39 @@ def test_cli_refuses_token_over_remote_http(monkeypatch, capsys, mini_dataset, t
     assert main(argv) == 1
     err = capsys.readouterr().err
     assert "allow-insecure-http" in err and "secret" not in err
+
+
+def _drip_handler(total=200, delay=0.05):
+    import time
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(200)
+            self.send_header("Content-Length", str(total))
+            self.end_headers()
+            try:
+                for _ in range(total):
+                    self.wfile.write(b" ")
+                    self.wfile.flush()
+                    time.sleep(delay)
+            except OSError:
+                pass
+
+        def log_message(self, *a):
+            return
+
+    return H
+
+
+def test_slow_drip_server_hits_total_deadline_despite_per_op_timeout():
+    import time
+
+    srv, url = serve(_drip_handler())  # 200 bytes at 20 B/s = 10 s; every read is < 1 s apart
+    try:
+        t0 = time.monotonic()
+        with pytest.raises(AdapterError, match="total deadline"):
+            HttpAdapter(url, timeout_s=5, deadline_s=0.5).query("q")
+        assert time.monotonic() - t0 < 3
+    finally:
+        srv.shutdown()
