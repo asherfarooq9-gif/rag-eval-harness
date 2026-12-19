@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/rag-eval/dataset_item.schema.json",
+  "title": "rag-eval dataset item (one JSON object per JSONL line)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "question"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.-]+$"},
+    "question": {"type": "string", "minLength": 3, "maxLength": 2000},
+    "relevant_passages": {
+      "description": "Gold evidence spans (verbatim text). Empty for should_abstain items.",
+      "type": "array", "maxItems": 20,
+      "items": {"type": "string", "minLength": 3, "maxLength": 5000}
+    },
+    "reference_answer": {"type": ["string", "null"], "maxLength": 5000},
+    "should_abstain": {"type": "boolean", "default": false},
+    "tags": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 40}}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"should_abstain": {"const": true}}, "required": ["should_abstain"]},
+      "then": {"properties": {"relevant_passages": {"maxItems": 0}}}
+    },
+    {
+      "if": {
+        "anyOf": [
+          {"not": {"required": ["should_abstain"]}},
+          {"properties": {"should_abstain": {"const": false}}}
+        ]
+      },
+      "then": {"required": ["relevant_passages"], "properties": {"relevant_passages": {"minItems": 1}}}
+    }
+  ]
+}
