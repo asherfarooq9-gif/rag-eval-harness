@@ -46,3 +46,20 @@ def test_http_usage_prints_no_code_notice(capsys):
     with pytest.raises(SystemExit):
         main(["run", "--help"])
     assert "notice:" not in capsys.readouterr().err
+
+
+def test_module_shadowed_by_installed_one_is_rejected(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    (tmp_path / "json.py").write_text("def f(q):\n    return {'answer': 'a'}\n")
+    with pytest.raises(ValueError, match="not from --python-path"):
+        load_callable("json:f", tmp_path)
+
+
+def test_gate_needs_a_threshold_and_max_failure_rate_is_validated_early(tmp_path, capsys):
+    out = tmp_path / "r.json"
+    ds = tmp_path / "d.jsonl"
+    ds.write_text('{"id": "a", "question": "q"}\n')
+    rc = main(["run", "--dataset", str(ds), "--callable", "toy_rag:small_chunks", "--name", "n",
+               "--out", str(out), "--max-failure-rate", "5"])  # fmt: skip
+    assert rc == 1 and not out.exists()  # failed before evaluating anything
+    assert main(["gate", str(out), "--max-failure-rate", "1"]) == 1

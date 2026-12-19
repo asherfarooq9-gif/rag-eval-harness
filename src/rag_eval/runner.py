@@ -56,7 +56,8 @@ def evaluate(
     deadline_s: float | None = None,
 ) -> RunResult:
     """Evaluate every item. ``deadline_s`` is an optional wall-clock cap for the whole run:
-    items not started in time are recorded as failed (never silently dropped)."""
+    items not started in time are recorded as failed (never silently dropped). It is checked
+    between items, so one hung callable or judge call can still outlast it."""
     started = time.monotonic()
     results = []
     for it in items:

@@ -15,7 +15,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="RAG_EVAL_", env_file=None, extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="RAG_EVAL_", env_file=None, extra="ignore", env_ignore_empty=True
+    )
 
     judge_provider: Literal["fake", "anthropic", "openai"] = "fake"
     anthropic_api_key: SecretStr | None = None

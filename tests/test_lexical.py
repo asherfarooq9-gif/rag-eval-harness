@@ -127,3 +127,18 @@ def test_refusal_matching_is_linear_time():
     lx.is_abstention(evil)
     lx.claims_of(evil)
     assert time.perf_counter() - t0 < 2.0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I'm sorry, but I can't find that.",
+        "I cannot provide that.",
+        "Based on the provided documents, I don't know.",
+        "Thanks for asking. I don't know.",
+        "**I don't know.**",
+        "I don\u2019t know.",
+    ],
+)
+def test_more_refusal_wordings(text):
+    assert lx.is_abstention(text)

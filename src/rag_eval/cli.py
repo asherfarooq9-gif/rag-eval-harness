@@ -16,7 +16,13 @@ from .adapters import Adapter, AdapterError, HttpAdapter, load_callable
 from .calibrate import calibrate, load_calibration
 from .compare import compare_runs, pairwise_judge
 from .dataset import DatasetError, item_schema, load_dataset
-from .gate import GateCheck, check_gate, parse_thresholds, validate_thresholds
+from .gate import (
+    GateCheck,
+    check_gate,
+    parse_thresholds,
+    validate_failure_rate,
+    validate_thresholds,
+)
 from .judge import JudgeClient, JudgeError, build_provider
 from .logging_setup import configure_logging
 from .models import RunResult
@@ -101,6 +107,7 @@ def cmd_schema(args: argparse.Namespace, settings: Settings) -> int:
 def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
     fail_under = parse_thresholds(args.fail_under or [])
     fail_over = parse_thresholds(args.fail_over or [])
+    validate_failure_rate(args.max_failure_rate)
     validate_thresholds(fail_under, fail_over)  # fail fast: before spending time or judge budget
     path = Path(args.dataset)
     items = load_dataset(path, settings.max_dataset_bytes, settings.max_dataset_items)
@@ -127,12 +134,11 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
 
 def cmd_gate(args: argparse.Namespace, settings: Settings) -> int:
     run = _load_run(Path(args.results))
-    checks = check_gate(
-        run, parse_thresholds(args.fail_under or []), parse_thresholds(args.fail_over or []),
-        args.max_failure_rate,
-    )  # fmt: skip
-    if not checks:
+    fail_under = parse_thresholds(args.fail_under or [])
+    fail_over = parse_thresholds(args.fail_over or [])
+    if not fail_under and not fail_over:
         raise ValueError("give at least one --fail-under or --fail-over threshold")
+    checks = check_gate(run, fail_under, fail_over, args.max_failure_rate)
     return 0 if _print_gate(checks) else 2
 
 

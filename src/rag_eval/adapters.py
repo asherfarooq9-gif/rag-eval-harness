@@ -160,6 +160,16 @@ def load_callable(spec: str, search_path: Path | None = None) -> CallableAdapter
         # stdlib or already-installed modules
         sys.path.append(str(search_path))
     module = importlib.import_module(module_name)
+    mod_file = getattr(module, "__file__", None)
+    if search_path is not None and mod_file:
+        root = search_path.resolve()
+        if root not in Path(mod_file).resolve().parents:
+            # appended path loses to an installed/stdlib module of the same name; never run
+            # code from somewhere other than where the user pointed
+            raise ValueError(
+                f"module {module_name!r} was imported from {mod_file}, not from --python-path "
+                f"{search_path}; an installed or stdlib module with that name takes precedence"
+            )
     fn = getattr(module, func_name, None)
     if not callable(fn):
         raise ValueError(f"{spec} is not callable")

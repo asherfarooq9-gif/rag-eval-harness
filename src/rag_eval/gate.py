@@ -46,6 +46,12 @@ def validate_thresholds(fail_under: dict[str, float], fail_over: dict[str, float
 DEFAULT_MAX_FAILURE_RATE = 0.0
 
 
+def validate_failure_rate(limit: float | None) -> None:
+    """Reject an out-of-range --max-failure-rate. Call before a long run."""
+    if limit is not None and not 0 <= limit <= 1:
+        raise ValueError("--max-failure-rate must be between 0 and 1")
+
+
 def check_gate(
     run: RunResult,
     fail_under: dict[str, float],
@@ -67,8 +73,7 @@ def check_gate(
             checks.append(GateCheck(metric, val, thr, kind, ok))
     if checks or max_failure_rate is not None:
         limit = DEFAULT_MAX_FAILURE_RATE if max_failure_rate is None else max_failure_rate
-        if not 0 <= limit <= 1:
-            raise ValueError("--max-failure-rate must be between 0 and 1")
+        validate_failure_rate(limit)
         rate = run.failure_rate
         checks.append(
             GateCheck("failure_rate", rate, limit, "over", rate is not None and rate <= limit)

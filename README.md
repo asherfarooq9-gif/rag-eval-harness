@@ -65,7 +65,7 @@ The callable adapter imports and runs your module (like `python -m`); only point
 |---|---|
 | `validate DATASET` / `schema` | Validate a JSONL file / print the JSON Schema |
 | `run` | Evaluate a system; `--mode judge` uses the configured provider; `--report-dir` writes MD+HTML |
-| `gate RESULTS` | Apply thresholds to a saved run. Every run/report carries `n_failed` and `n_scored` (items with an adapter or judge error are excluded from quality averages), and any gate also checks `failure_rate <= --max-failure-rate` (default **0**), so a run that dropped items cannot PASS. `--fail-under metric=min` (higher-better), `--fail-over metric=max` (lower-better). Exit code **2** on failure; a missing (`n/a`) metric fails |
+| `gate RESULTS` | Apply thresholds to a saved run. Every run/report carries `n_failed` and `n_scored` (items whose adapter call failed are excluded from the quality averages; an item whose judge call failed keeps its non-judged metrics and only misses the judged one), and any gate also checks `failure_rate <= --max-failure-rate` (default **0**), so a run that dropped items cannot PASS. `--fail-under metric=min` (higher-better), `--fail-over metric=max` (lower-better). Exit code **2** on failure; a missing (`n/a`) metric fails |
 | `compare A B` | Paired bootstrap per metric; prints `difference not significant` when the 95% CI spans 0. `--pairwise [--both-orders]` adds a judge head-to-head |
 | `report RESULTS` | Render Markdown + HTML |
 | `calibrate` | Judge-or-lexical vs human labels: agreement and Cohen's kappa with bootstrap CI |
@@ -90,7 +90,7 @@ Answerable items need at least one verbatim gold passage; `should_abstain` items
 | `JUDGE_MAX_RETRIES` | 2 | re-asks when judge output is invalid |
 | `HTTP_TIMEOUT_S`, `HTTP_MAX_RESPONSE_BYTES`, `HTTP_BEARER_TOKEN` | 30, 2 MB, unset | HTTP adapter. The token is refused over plain `http://` unless the host is loopback (`localhost`, `127.0.0.0/8`, `::1`) or `run --allow-insecure-http` is given |
 | `HTTP_DEADLINE_S` | 60 | total wall-clock cap per HTTP request (httpx timeouts are per operation, so a slow-drip endpoint could otherwise stall a run). Checked as body chunks arrive; a server that never sends a header byte is still bounded only by `HTTP_TIMEOUT_S` |
-| `RUN_DEADLINE_S` | unset | optional wall-clock cap for a whole run; items not started in time are recorded as failed |
+| `RUN_DEADLINE_S` | unset | optional budget for a whole run, checked between items (one hung callable/judge call can still outlast it); items not started in time are recorded as failed |
 | `LOAD_DOTENV` | unset | set to `1` to load `./.env` (otherwise only `--env-file`) |
 | `PRICE_IN_PER_1K`, `PRICE_OUT_PER_1K` | 0 | cost estimate prices (USD) |
 | `SEED` | 0 | bootstrap and pairwise-order seed |
@@ -160,7 +160,7 @@ pip-audit -r requirements.txt  # no known vulnerabilities at time of run
 CI (`.github/workflows/ci.yml`) runs these plus an offline regression gate on the demo.
 Docker: `Dockerfile` (non-root, slim, healthcheck) and `docker-compose.yml` (toy RAG + evaluator over HTTP); the base image is pinned by digest (`python:3.13-slim@sha256:608ead88...`, resolved 2026-12-19 from the Docker Hub registry; refresh it deliberately when updating Python).
 
-Compose writes results to a **named volume** (`eval-out`), not a `./out` bind mount: a bind mount is created root-owned by the Docker daemon while the container runs as uid 10001, so the evaluator could not write. Copy results out with `docker compose cp eval:/app/out ./out`. If you prefer a bind mount, run `mkdir -p out && sudo chown 10001 out` first.
+Compose writes results to a **named volume** (`eval-out`), not a `./out` bind mount: a bind mount is created root-owned by the Docker daemon while the container runs as uid 10001, so the evaluator could not write. Copy results out with `docker compose cp eval:/app/out ./out` while the stopped `eval` container still exists (before `docker compose down`; `down -v` deletes the volume). If you prefer a bind mount, run `mkdir -p out && sudo chown 10001 out` first.
 
 **UNVERIFIED:** this sandbox has the Docker CLI but no Docker daemon, so the image build and `docker compose up` were not run here; only `docker compose config` (syntax) and the registry digest lookup were checked.
 

@@ -31,7 +31,12 @@ MIN_CLAIM_TOKENS = 1
 # optionally after a short softener, so "Water damage is not covered ..." (a claim about the
 # product) is not mistaken for a refusal. Only literal alternations and bounded gaps are used,
 # so matching is linear in the sentence length (no nested or overlapping quantifiers).
-_SOFTENER = r"(?:(?:sorry|unfortunately|apologies|i'm afraid|i am afraid)[,.:;]?\s+)?"
+_SOFTENER = (
+    r"(?:(?:based on [^,.]{1,80}[,]\s+)?"
+    r"(?:(?:i'm |i am )?sorry(?:,? but)?|unfortunately|apologies|i'm afraid|i am afraid"
+    r"|thanks for asking|thank you for asking)[,.:;]?\s+)?"
+    r"(?:based on [^,.]{1,80}[,]\s+)?"
+)
 _SOURCE = r"(?:the |these |this |my |any )?(?:provided |given |available |retrieved )?"
 _SOURCE_NOUN = (
     r"(?:context|contexts|documents?|documentation|sources?|passages?|material|materials)"
@@ -39,9 +44,8 @@ _SOURCE_NOUN = (
 _REFUSAL_RE = re.compile(
     _SOFTENER + r"(?:"
     r"i (?:do not|don't|dont) (?:know|have (?:enough |any |sufficient )?(?:information|data))"
-    r"|i (?:cannot|can't|can not|am unable to|'m unable to|am not able to) "
-    r"(?:find|answer|determine|say|tell|help with)"
-    r"|i'm unable to"
+    r"|i (?:cannot|can't|can not|am unable|am not able)\b"
+    r"|i'm (?:unable|not able)\b"
     r"|there is (?:not enough|no (?:relevant |such |available )?) ?information"
     r"|there's (?:not enough|no (?:relevant |such |available )?) ?information"
     r"|(?:not enough|insufficient|no (?:relevant |such )?) ?information (?:is |was )?"
@@ -59,10 +63,19 @@ _REFUSAL_SENTENCE_MAX_CHARS = 400  # a long sentence that merely starts like a r
 
 
 def _is_refusal_sentence(sentence: str) -> bool:
-    text = strip_citations(sentence).strip()
+    text = strip_citations(sentence).replace("\u2019", "'").strip(" \t*_>-")
     # drop a leading "No," / "Sorry," style interjection handled by the softener
     text = text.removeprefix("No, ").removeprefix("no, ")
     return len(text) <= _REFUSAL_SENTENCE_MAX_CHARS and bool(_REFUSAL_RE.match(text))
+
+
+_COURTESY_RE = re.compile(
+    r"(?:thanks|thank you|good question|great question)\b[^,.]{0,40}$", re.IGNORECASE
+)
+
+
+def _is_courtesy(sentence: str) -> bool:
+    return len(sentence) <= 60 and bool(_COURTESY_RE.match(sentence.strip(" *_>-.!")))
 
 
 def is_abstention(answer: str) -> bool:
@@ -73,6 +86,9 @@ def is_abstention(answer: str) -> bool:
     a refusal.
     """
     sents = split_sentences(strip_citations(answer))
+    # "Thanks for asking. I don't know." : a one-sentence courtesy lead-in is skipped
+    if len(sents) > 1 and _is_courtesy(sents[0]):
+        sents = sents[1:]
     return bool(sents) and _is_refusal_sentence(sents[0])
 
 

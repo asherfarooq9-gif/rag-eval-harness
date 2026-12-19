@@ -35,3 +35,14 @@ def test_cli_ignores_cwd_dotenv_with_bad_values(tmp_path, monkeypatch, mini_data
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("RAG_EVAL_LOAD_DOTENV", raising=False)
     assert main(["validate", str(mini_dataset)]) == 0
+
+
+def test_shipped_env_example_loads(monkeypatch):
+    from pathlib import Path
+
+    for k in list(__import__("os").environ):
+        if k.startswith("RAG_EVAL_"):
+            monkeypatch.delenv(k)
+    example = Path(__file__).resolve().parent.parent / ".env.example"
+    s = load_settings(str(example))
+    assert s.run_deadline_s is None and s.judge_provider == "fake"
