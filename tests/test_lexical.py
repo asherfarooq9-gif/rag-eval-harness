@@ -1,0 +1,87 @@
+from rag_eval.metrics import lexical as lx
+
+GOLD = ["The Hub supports up to 64 paired devices at the same time."]
+
+
+def test_context_scores_perfect_and_miss():
+    assert lx.context_scores(GOLD, GOLD) == (1.0, 1.0)
+    assert lx.context_scores(["Phone support is not offered."], GOLD) == (0.0, 0.0)
+
+
+def test_context_scores_large_chunk_containing_gold_counts_as_hit():
+    big = "Intro text about many other things. " + GOLD[0] + " More unrelated filler words here."
+    p, r = lx.context_scores([big], GOLD)
+    assert (p, r) == (1.0, 1.0)
+
+
+def test_context_scores_small_chunk_inside_gold_counts_as_hit():
+    p, r = lx.context_scores(["supports up to 64 paired devices"], GOLD)
+    assert (p, r) == (1.0, 1.0)
+
+
+def test_context_precision_penalises_distractors():
+    p, r = lx.context_scores([GOLD[0], "Unrelated sentence about warranty claims."], GOLD)
+    assert p == 0.5 and r == 1.0
+
+
+def test_context_scores_none_without_gold_and_zero_precision_without_contexts():
+    assert lx.context_scores(["x y z"], []) == (None, None)
+    assert lx.context_scores([], GOLD) == (0.0, 0.0)
+
+
+def test_faithfulness_supported_vs_unsupported():
+    ctx = ["The Mini supports up to 16 paired devices at the same time."]
+    ok = lx.check_claims("The Mini supports up to 16 paired devices.", ctx)
+    bad = lx.check_claims("The Mini supports up to 16 paired devices. It has a camera.", ctx)
+    assert lx.faithfulness(ok) == 1.0
+    assert lx.faithfulness(bad) == 0.5 and bad[1].claim == "It has a camera."
+
+
+def test_number_guard_catches_changed_figure():
+    ctx = ["The Mini supports up to 16 paired devices at the same time."]
+    swapped = lx.check_claims("The Mini supports up to 61 paired devices at the same time.", ctx)
+    assert not swapped[0].supported
+
+
+def test_known_weakness_negation_flip_is_not_detected():
+    """Documented limitation: lexical overlap cannot see a dropped negation."""
+    ctx = ["The Mini has no backup battery and switches off during a power cut."]
+    flipped = lx.check_claims(
+        "The Mini has a backup battery and switches off during a power cut.", ctx
+    )
+    assert flipped[0].supported  # a false negative of this metric, by design of the baseline
+
+
+def test_faithfulness_none_for_abstention():
+    checks = lx.check_claims("I don't have enough information to answer that.", ["anything"])
+    assert checks == [] and lx.faithfulness(checks) is None
+
+
+def test_abstention_detection():
+    assert lx.is_abstention("Sorry, I do not know.")
+    assert lx.is_abstention("There is no information about this.")
+    assert not lx.is_abstention("The Hub supports 64 devices.")
+
+
+def test_answer_relevance_reference_f1_and_fallback():
+    assert (
+        lx.answer_relevance(
+            "q", "Hold the reset button 5 seconds", "Hold the reset button 5 seconds"
+        )
+        == 1.0
+    )
+    assert lx.answer_relevance("q", "totally different words", "hold reset button") == 0.0
+    assert (
+        lx.answer_relevance("Hub warranty length?", "The Hub warranty length is 24 months", None)
+        == 1.0
+    )
+    assert lx.answer_relevance("Hub warranty length?", "Bananas are yellow", None) == 0.0
+
+
+def test_citation_correctness_cases():
+    ctxs = ["The Mini supports up to 16 paired devices.", "Phone support is not offered."]
+    assert lx.citation_correctness("The Mini supports up to 16 paired devices. [1]", ctxs) == 1.0
+    assert lx.citation_correctness("The Mini supports up to 16 paired devices. [2]", ctxs) == 0.0
+    assert lx.citation_correctness("The Mini supports up to 16 paired devices. [7]", ctxs) == 0.0
+    assert lx.citation_correctness("The Mini supports up to 16 paired devices. [1][2]", ctxs) == 0.5
+    assert lx.citation_correctness("No citations here at all.", ctxs) is None
