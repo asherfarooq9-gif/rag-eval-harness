@@ -99,7 +99,7 @@ Answerable items need at least one verbatim gold passage; `should_abstain` items
 ## LLM-judge mode and its guard rails
 
 - **Structured output:** every judge reply must be a JSON object that passes a JSON Schema; on failure the validation error is fed back and the call retried (default 2 retries), then the item is marked failed (counted in `error_rate`), never silently scored.
-- **Prompt injection:** the answer and contexts are untrusted. They are JSON-encoded as data inside `INPUT_JSON`, and the system prompt tells the judge to ignore instructions found there. This reduces, not eliminates, the risk.
+- **Prompt injection:** the answer and contexts are untrusted. They are JSON-encoded as data inside `INPUT_JSON`, and the system prompt tells the judge to ignore instructions found there. This reduces, not eliminates, the risk. `tests/test_judge_injection.py` proves, offline, that adversarial answers/contexts stay inside one JSON string (instructions byte-identical to the benign prompt) and that off-schema replies (extra keys, wrong types, out-of-range scores, prose, multiple objects) are rejected; it cannot prove that a real LLM resists injection.
 - **Position bias:** pairwise comparisons present the two answers in a seeded-random order and map the verdict back; `--both-orders` judges twice swapped and turns disagreement into a tie.
 - **Verbosity bias:** the prompt tells the judge not to reward length, and `compare --pairwise` warns when the longer answer wins more than 75% of decided pairs.
 - **Calibration before trust:** see below.
