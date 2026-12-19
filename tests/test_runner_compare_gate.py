@@ -109,7 +109,8 @@ def test_gate_thresholds():
     assert all(c.passed for c in ok)
     bad_r = run(bad)
     fails = check_gate(bad_r, {"faithfulness": 0.9}, {"hallucination_rate": 0.1})
-    assert not any(c.passed for c in fails)
+    # the extra failure_rate check passes (no failed items); only the metric checks fail
+    assert not any(c.passed for c in fails if c.metric != "failure_rate")
     missing = check_gate(r, {"citation_correctness": 0.5}, {})
     assert missing[0].passed
     r.aggregate["citation_correctness"] = None
@@ -145,3 +146,51 @@ def test_run_deadline_marks_remaining_items_failed():
     assert len(run.items) == 5 and errs[0] is None
     assert any(e and "run deadline" in e for e in errs)
     assert run.aggregate["error_rate"] > 0
+
+
+def _run_with_failures():
+    state = {"n": 0}
+
+    def flaky(q):
+        state["n"] += 1
+        if state["n"] == 2:
+            raise RuntimeError("down")
+        return {
+            "answer": "The Hub supports 64 devices.",
+            "contexts": ["The Hub supports 64 devices."],
+        }
+
+    items = [DatasetItem(id=str(i), question="How many devices?") for i in range(4)]
+    return evaluate(items, CallableAdapter(flaky), name="n", dataset_name="d")
+
+
+def test_counts_failed_and_scored_on_every_run():
+    r = _run_with_failures()
+    assert (r.meta.n_failed, r.meta.n_scored, r.meta.n_items) == (1, 3, 4)
+    assert (r.n_failed, r.n_scored) == (1, 3)
+
+
+def test_gate_refuses_pass_when_failures_exceed_default_limit_zero():
+    r = _run_with_failures()
+    checks = check_gate(r, {"context_precision": 0.0}, {})
+    by = {c.metric: c for c in checks}
+    assert by["failure_rate"].passed is False and by["failure_rate"].value == 0.25
+
+
+def test_gate_failure_limit_is_configurable():
+    r = _run_with_failures()
+    ok = check_gate(r, {}, {"error_rate": 1.0}, max_failure_rate=0.25)
+    assert all(c.passed for c in ok)
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        check_gate(r, {}, {"error_rate": 1.0}, max_failure_rate=2)
+
+
+def test_gate_failure_check_absent_without_thresholds():
+    assert check_gate(_run_with_failures(), {}, {}) == []
+
+
+def test_report_shows_n_failed_and_n_scored():
+    from rag_eval.report import render_markdown
+
+    md = render_markdown(run=_run_with_failures())
+    assert "n\\_failed | 1" in md and "n\\_scored | 3" in md

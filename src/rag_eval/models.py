@@ -56,6 +56,10 @@ class RunMeta(BaseModel):
     judge: str | None = None
     created_at: str
     n_items: int
+    # items with any error (adapter failure, or a judge call that never produced valid output);
+    # n_scored = n_items - n_failed. None only in results files written by older versions.
+    n_failed: int | None = None
+    n_scored: int | None = None
 
 
 class RunResult(BaseModel):
@@ -63,3 +67,16 @@ class RunResult(BaseModel):
     aggregate: dict[str, float | None]
     items: list[ItemResult]
     extras: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def n_failed(self) -> int:
+        """Authoritative count, derived from the items (works for old results files too)."""
+        return sum(1 for r in self.items if r.error)
+
+    @property
+    def n_scored(self) -> int:
+        return len(self.items) - self.n_failed
+
+    @property
+    def failure_rate(self) -> float | None:
+        return self.n_failed / len(self.items) if self.items else None

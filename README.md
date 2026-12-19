@@ -65,7 +65,7 @@ The callable adapter imports and runs your module (like `python -m`); only point
 |---|---|
 | `validate DATASET` / `schema` | Validate a JSONL file / print the JSON Schema |
 | `run` | Evaluate a system; `--mode judge` uses the configured provider; `--report-dir` writes MD+HTML |
-| `gate RESULTS` | Apply thresholds to a saved run. `--fail-under metric=min` (higher-better), `--fail-over metric=max` (lower-better). Exit code **2** on failure; a missing (`n/a`) metric fails |
+| `gate RESULTS` | Apply thresholds to a saved run. Every run/report carries `n_failed` and `n_scored` (items with an adapter or judge error are excluded from quality averages), and any gate also checks `failure_rate <= --max-failure-rate` (default **0**), so a run that dropped items cannot PASS. `--fail-under metric=min` (higher-better), `--fail-over metric=max` (lower-better). Exit code **2** on failure; a missing (`n/a`) metric fails |
 | `compare A B` | Paired bootstrap per metric; prints `difference not significant` when the 95% CI spans 0. `--pairwise [--both-orders]` adds a judge head-to-head |
 | `report RESULTS` | Render Markdown + HTML |
 | `calibrate` | Judge-or-lexical vs human labels: agreement and Cohen's kappa with bootstrap CI |

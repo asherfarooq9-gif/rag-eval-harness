@@ -127,3 +127,14 @@ def test_report_name_cannot_escape_report_dir(tmp_path, mini_dataset):
     assert run_cli("report", out, "--report-dir", tmp_path / "rep") == 0
     assert len(list((tmp_path / "rep").iterdir())) == 2
     assert not (tmp_path.parent / "evil.md").exists()
+
+
+def test_cli_run_gate_fails_when_adapter_fails(tmp_path, mini_dataset, capsys):
+    rc = run_cli(
+        "run", "--dataset", mini_dataset, "--http", "http://127.0.0.1:1/q", "--name", "dead",
+        "--out", tmp_path / "d.json", "--fail-under", "context_recall=0.0",
+    )  # fmt: skip
+    out = capsys.readouterr().out
+    assert rc == 2 and "gate FAIL: failure_rate=1.000" in out and "n_failed" in out
+    assert run_cli("gate", tmp_path / "d.json", "--fail-under", "context_recall=0.0",
+                   "--max-failure-rate", "1") == 2  # n/a metric still fails  # fmt: skip

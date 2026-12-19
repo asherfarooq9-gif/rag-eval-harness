@@ -73,7 +73,9 @@ def evaluate(
         created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         n_items=len(items),
     )
-    return RunResult(meta=meta, aggregate=aggregate(results), items=results)
+    run = RunResult(meta=meta, aggregate=aggregate(results), items=results)
+    run.meta.n_failed, run.meta.n_scored = run.n_failed, run.n_scored
+    return run
 
 
 def _failed(item: DatasetItem, error: str) -> ItemResult:

@@ -43,10 +43,21 @@ def validate_thresholds(fail_under: dict[str, float], fail_over: dict[str, float
                 )
 
 
+DEFAULT_MAX_FAILURE_RATE = 0.0
+
+
 def check_gate(
-    run: RunResult, fail_under: dict[str, float], fail_over: dict[str, float]
+    run: RunResult,
+    fail_under: dict[str, float],
+    fail_over: dict[str, float],
+    max_failure_rate: float | None = None,
 ) -> list[GateCheck]:
-    """A missing metric value (None) FAILS the gate: silence must not look like success."""
+    """A missing metric value (None) FAILS the gate: silence must not look like success.
+
+    Failed items drop out of the quality averages, so a gate with any threshold also requires
+    the share of failed items to be <= ``max_failure_rate`` (default 0: CI must not PASS on a
+    subset of the dataset). Pass a larger limit explicitly to tolerate flaky endpoints.
+    """
     validate_thresholds(fail_under, fail_over)
     checks: list[GateCheck] = []
     for kind, thresholds in (("under", fail_under), ("over", fail_over)):
@@ -54,4 +65,12 @@ def check_gate(
             val = run.aggregate.get(metric)
             ok = val is not None and (val >= thr if kind == "under" else val <= thr)
             checks.append(GateCheck(metric, val, thr, kind, ok))
+    if checks or max_failure_rate is not None:
+        limit = DEFAULT_MAX_FAILURE_RATE if max_failure_rate is None else max_failure_rate
+        if not 0 <= limit <= 1:
+            raise ValueError("--max-failure-rate must be between 0 and 1")
+        rate = run.failure_rate
+        checks.append(
+            GateCheck("failure_rate", rate, limit, "over", rate is not None and rate <= limit)
+        )
     return checks

@@ -80,7 +80,8 @@ def _sections(
             [
                 ["name", meta.name], ["dataset", meta.dataset], ["mode", meta.mode],
                 ["adapter", meta.adapter], ["judge", meta.judge or "-"],
-                ["items", str(meta.n_items)], ["created", meta.created_at],
+                ["items", str(meta.n_items)], ["n_scored", str(run.n_scored)],
+                ["n_failed", str(run.n_failed)], ["created", meta.created_at],
             ],
             "",
         ),

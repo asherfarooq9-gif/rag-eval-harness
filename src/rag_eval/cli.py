@@ -118,7 +118,8 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
     print(f"wrote {out}")
     for k, v in run.aggregate.items():
         print(f"  {k:22s} {'n/a' if v is None else f'{v:.4f}'}")
-    checks = check_gate(run, fail_under, fail_over)
+    print(f"  {'n_failed':22s} {run.n_failed}\n  {'n_scored':22s} {run.n_scored}")
+    checks = check_gate(run, fail_under, fail_over, args.max_failure_rate)
     if args.report_dir:
         _write_reports(Path(args.report_dir), run.meta.name, run=run, gate=checks or None)
     return 0 if _print_gate(checks) else 2
@@ -127,8 +128,9 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
 def cmd_gate(args: argparse.Namespace, settings: Settings) -> int:
     run = _load_run(Path(args.results))
     checks = check_gate(
-        run, parse_thresholds(args.fail_under or []), parse_thresholds(args.fail_over or [])
-    )
+        run, parse_thresholds(args.fail_under or []), parse_thresholds(args.fail_over or []),
+        args.max_failure_rate,
+    )  # fmt: skip
     if not checks:
         raise ValueError("give at least one --fail-under or --fail-over threshold")
     return 0 if _print_gate(checks) else 2
@@ -211,6 +213,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_schema)
 
     thresholds = _Parser(add_help=False)
+    thresholds.add_argument("--max-failure-rate", type=float, metavar="FRAC",
+                            help="gate also fails if more than FRAC of items failed (adapter or "
+                                 "judge errors; default 0, so a run that silently dropped items "
+                                 "cannot PASS)")  # fmt: skip
     thresholds.add_argument("--fail-under", action="append", metavar="METRIC=MIN",
                             help="exit 2 if a higher-is-better metric is below MIN")  # fmt: skip
     thresholds.add_argument("--fail-over", action="append", metavar="METRIC=MAX",
