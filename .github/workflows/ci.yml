@@ -1,5 +1,7 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -18,4 +20,4 @@ jobs:
           rag-eval run --dataset data/mini_dataset.jsonl --callable toy_rag:small_chunks
           --python-path examples/toy_rag --name ci --out out/ci.json
           --fail-under context_recall=0.9 --fail-under abstention_accuracy=0.8
-          --fail-over hallucination_rate=0.05
+          --fail-over hallucination_rate=0.05 --fail-over error_rate=0
