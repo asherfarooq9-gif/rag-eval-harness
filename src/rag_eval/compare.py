@@ -43,8 +43,9 @@ def compare_runs(
 ) -> list[MetricComparison]:
     """Compare per-item scores on the intersection of item ids (paired by id)."""
     bi = {r.id: r for r in b.items}
-    pairs = [(r, bi[r.id]) for r in a.items if r.id in bi and r.error is None]
-    pairs = [(x, y) for x, y in pairs if y.error is None]
+    pairs = [
+        (r, bi[r.id]) for r in a.items if r.id in bi and r.error is None and bi[r.id].error is None
+    ]
     out = []
     for label, (key, hib) in COMPARED.items():
         xs, ys = [], []

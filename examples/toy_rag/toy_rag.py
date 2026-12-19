@@ -65,10 +65,11 @@ class ToyRag:
         contexts = [self.chunks[i] for i in hits]
         if not contexts or self._weighted_coverage(q, contexts[0]) < MIN_QUESTION_COVERAGE:
             return {"answer": ABSTAIN_TEXT, "contexts": contexts}
+        scores = self._sent_index.scores(q)  # once per question, not once per sentence
         best_score, best_sentence, best_ctx = -1.0, "", 0
         for n, ctx in enumerate(contexts, start=1):
             for sent in split_sentences(ctx):
-                score = self._sent_index.scores(q)[self._sent_pos[sent]]
+                score = scores[self._sent_pos[sent]]
                 if score > best_score:
                     best_score, best_sentence, best_ctx = score, sent, n
         return {"answer": f"{best_sentence} [{best_ctx}]", "contexts": contexts}

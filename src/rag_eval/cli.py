@@ -15,7 +15,7 @@ from .adapters import Adapter, AdapterError, HttpAdapter, load_callable
 from .calibrate import calibrate, load_calibration
 from .compare import compare_runs, pairwise_judge
 from .dataset import DatasetError, item_schema, load_dataset
-from .gate import check_gate, parse_thresholds
+from .gate import GateCheck, check_gate, parse_thresholds
 from .judge import JudgeClient, JudgeError, build_provider
 from .logging_setup import configure_logging
 from .models import RunResult
@@ -67,7 +67,7 @@ def _adapter(args: argparse.Namespace, settings: Settings) -> Adapter:
     return load_callable(args.callable, Path(args.python_path) if args.python_path else None)
 
 
-def _print_gate(checks: list) -> bool:  # type: ignore[type-arg]
+def _print_gate(checks: list[GateCheck]) -> bool:
     ok = all(c.passed for c in checks)
     for c in checks:
         op = ">=" if c.kind == "under" else "<="
