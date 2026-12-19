@@ -62,7 +62,7 @@ def test_markdown_report_sections_and_not_significant_message():
     gate = [GateCheck("faithfulness", 0.5, 0.9, "under", False)]
     md = render_markdown(run, cmp, make_run("B"), None, gate)
     assert "difference not significant" in md and "FAIL" in md and "Small-sample warning" in md
-    assert "unsupported: <b>bold</b> \\| pipe" in md  # pipe escaped in tables
+    assert "unsupported: &lt;b&gt;bold&lt;/b&gt; \\| pipe" in md  # html and pipe neutralised
     assert "n/a" in md
 
 

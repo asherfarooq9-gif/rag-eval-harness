@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 
 from .calibrate import CalibrationReport
 from .compare import MetricComparison, PairwiseSummary
@@ -39,12 +40,18 @@ def _metric_cell(run: RunResult, key: str) -> str:
     return fmt(value)
 
 
-def _md_table(headers: list[str], rows: list[list[str]]) -> str:
-    def esc(cell: str) -> str:
-        return cell.replace("|", "\\|").replace("\n", " ")
+_MD_SPECIAL = re.compile(r"([\\`*_\[\]()!|~#])")
 
+
+def md_escape(text: str) -> str:
+    """Neutralise Markdown/HTML syntax in untrusted text (answers, run names, claims)."""
+    flat = " ".join(text.split())
+    return _MD_SPECIAL.sub(r"\\\1", flat).replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _md_table(headers: list[str], rows: list[list[str]]) -> str:
     lines = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
-    lines += ["| " + " | ".join(esc(c) for c in r) + " |" for r in rows]
+    lines += ["| " + " | ".join(md_escape(c) for c in r) + " |" for r in rows]
     return "\n".join(lines)
 
 
@@ -164,15 +171,15 @@ def render_markdown(
     gate: list[GateCheck] | None = None,
     calibration: CalibrationReport | None = None,
 ) -> str:
-    parts = [f"# RAG evaluation report: {run.meta.name}\n"]
+    parts = [f"# RAG evaluation report: {md_escape(run.meta.name)}\n"]
     for title, headers, rows, note in _sections(
         run, comparison, other, pairwise, gate, calibration
     ):
-        parts.append(f"## {title}\n")
+        parts.append(f"## {md_escape(title)}\n")
         if rows:
             parts.append(_md_table(headers, rows) + "\n")
         if note:
-            parts.append(f"_{note}_\n")
+            parts.append(f"_{md_escape(note)}_\n")
     return "\n".join(parts)
 
 
@@ -213,4 +220,4 @@ def render_html(
 
 def render_calibration_markdown(calibration: CalibrationReport) -> str:
     title, headers, rows, note = _calibration_section(calibration)
-    return f"# {title}\n\n{_md_table(headers, rows)}\n\n_{note}_\n"
+    return f"# {md_escape(title)}\n\n{_md_table(headers, rows)}\n\n_{md_escape(note)}_\n"
