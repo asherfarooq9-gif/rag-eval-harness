@@ -1,0 +1,15 @@
+# Offline demo: serves the toy RAG over HTTP and evaluates it through the HTTP adapter.
+services:
+  toy-rag:
+    build: .
+    entrypoint: ["python", "examples/toy_rag/server.py", "--chunk-words", "30", "--port", "8808"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8808), 2)"]
+      interval: 5s
+  eval:
+    build: .
+    depends_on:
+      toy-rag: {condition: service_healthy}
+    command: ["run", "--dataset", "data/mini_dataset.jsonl", "--http", "http://toy-rag:8808/query",
+              "--name", "compose_demo", "--out", "out/compose_demo.json"]
+    volumes: ["./out:/app/out"]

@@ -1,0 +1,21 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -r requirements.txt -r requirements-dev.txt && pip install --no-deps -e .
+      - run: ruff check . && ruff format --check .
+      - run: mypy src
+      - run: bandit -r src -q
+      - run: pytest --cov=rag_eval --cov-fail-under=85
+      - run: pip-audit -r requirements.txt
+      # Offline regression gate: fails the build if the demo RAG drops below these floors.
+      - run: >
+          rag-eval run --dataset data/mini_dataset.jsonl --callable toy_rag:small_chunks
+          --python-path examples/toy_rag --name ci --out out/ci.json
+          --fail-under context_recall=0.9 --fail-under abstention_accuracy=0.8
+          --fail-over hallucination_rate=0.05
