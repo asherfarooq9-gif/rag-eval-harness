@@ -151,7 +151,7 @@ How to read it: the lexical baseline has only fair agreement with me, and it is 
 ## Tests, lint, security
 
 ```bash
-pytest --cov=rag_eval          # 91 tests, 97% line coverage of src/rag_eval (measured)
+pytest --cov=rag_eval          # 169 tests, 98% line coverage of src/rag_eval (measured)
 ruff check . && ruff format --check .
 mypy src                       # strict
 bandit -r src -q               # clean (3 low-severity random-for-bootstrap findings are annotated nosec)
