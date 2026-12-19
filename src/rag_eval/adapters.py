@@ -63,10 +63,13 @@ class HttpAdapter:
         client: httpx.Client | None = None,
     ) -> None:
         parsed = urlparse(url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("HTTP adapter URL must be http(s)://host[:port]/path")
         self.url = url
-        self.name = f"http:{parsed.netloc}{parsed.path}"
+        # never use netloc: it may carry user:password@, which would end up in reports
+        host = f"[{parsed.hostname}]" if ":" in (parsed.hostname or "") else parsed.hostname
+        port = f":{parsed.port}" if parsed.port else ""
+        self.name = f"http:{host}{port}{parsed.path}"
         self._max_bytes = max_bytes
         self._headers = {"Authorization": f"Bearer {bearer_token}"} if bearer_token else {}
         self._client = client or httpx.Client(timeout=timeout_s, follow_redirects=False)
