@@ -86,3 +86,33 @@ def test_http_adapter_rejects_bad_url_and_unreachable():
         HttpAdapter("file:///etc/passwd")
     with pytest.raises(AdapterError, match="HTTP error"):
         HttpAdapter("http://127.0.0.1:1/q", timeout_s=1).query("q")
+
+
+@pytest.mark.parametrize("url", ["http://example.com/q", "http://10.0.0.5:8000/q"])
+def test_token_refused_over_plain_http_to_remote_host(url):
+    with pytest.raises(ValueError, match="bearer token over plain http"):
+        HttpAdapter(url, bearer_token="tok")
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["http://127.0.0.1:1/q", "http://localhost/q", "http://[::1]:1/q", "https://example.com/q"],
+)
+def test_token_allowed_on_loopback_or_https(url):
+    HttpAdapter(url, bearer_token="tok")
+
+
+def test_token_over_remote_http_needs_explicit_opt_in_and_no_token_is_fine():
+    HttpAdapter("http://example.com/q", bearer_token="tok", allow_insecure_http=True)
+    HttpAdapter("http://example.com/q")
+
+
+def test_cli_refuses_token_over_remote_http(monkeypatch, capsys, mini_dataset, tmp_path):
+    from rag_eval.cli import main
+
+    monkeypatch.setenv("RAG_EVAL_HTTP_BEARER_TOKEN", "secret")
+    argv = ["run", "--dataset", str(mini_dataset), "--http", "http://example.com/q",
+            "--name", "n", "--out", str(tmp_path / "o.json")]  # fmt: skip
+    assert main(argv) == 1
+    err = capsys.readouterr().err
+    assert "allow-insecure-http" in err and "secret" not in err

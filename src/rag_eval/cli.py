@@ -63,8 +63,9 @@ def _adapter(args: argparse.Namespace, settings: Settings) -> Adapter:
             settings.http_bearer_token.get_secret_value() if settings.http_bearer_token else None
         )
         return HttpAdapter(
-            args.http, settings.http_timeout_s, settings.http_max_response_bytes, token
-        )
+            args.http, settings.http_timeout_s, settings.http_max_response_bytes, token,
+            allow_insecure_http=args.allow_insecure_http,
+        )  # fmt: skip
     print(
         f"notice: importing and running local code from {args.callable!r}"
         + (f" (python path {args.python_path!r})" if args.python_path else "")
@@ -224,6 +225,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="directory APPENDED to sys.path for --callable "
         "(never prepended, so it cannot shadow stdlib). WARNING: code in it runs "
         "with your privileges",
+    )
+    s.add_argument(
+        "--allow-insecure-http",
+        action="store_true",
+        help="allow sending RAG_EVAL_HTTP_BEARER_TOKEN over plain http:// to a non-loopback "
+        "host (default: refused)",
     )
     s.add_argument("--name", required=True)
     s.add_argument("--mode", choices=["lexical", "judge"], default="lexical")

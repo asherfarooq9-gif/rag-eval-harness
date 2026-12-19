@@ -86,7 +86,7 @@ Answerable items need at least one verbatim gold passage; `should_abstain` items
 | `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | unset | needed for the real providers |
 | `JUDGE_MODEL` | provider default | override the judge model |
 | `JUDGE_MAX_RETRIES` | 2 | re-asks when judge output is invalid |
-| `HTTP_TIMEOUT_S`, `HTTP_MAX_RESPONSE_BYTES`, `HTTP_BEARER_TOKEN` | 30, 2 MB, unset | HTTP adapter |
+| `HTTP_TIMEOUT_S`, `HTTP_MAX_RESPONSE_BYTES`, `HTTP_BEARER_TOKEN` | 30, 2 MB, unset | HTTP adapter. The token is refused over plain `http://` unless the host is loopback (`localhost`, `127.0.0.0/8`, `::1`) or `run --allow-insecure-http` is given |
 | `PRICE_IN_PER_1K`, `PRICE_OUT_PER_1K` | 0 | cost estimate prices (USD) |
 | `SEED` | 0 | bootstrap and pairwise-order seed |
 | `LOG_LEVEL` | WARNING | JSON logs on stderr |

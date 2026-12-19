@@ -8,6 +8,7 @@ the point: the harness never needs to know how retrieval or generation work.
 from __future__ import annotations
 
 import importlib
+import ipaddress
 import json
 import re
 import sys
@@ -61,10 +62,21 @@ class HttpAdapter:
         max_bytes: int = 2_000_000,
         bearer_token: str | None = None,
         client: httpx.Client | None = None,
+        allow_insecure_http: bool = False,
     ) -> None:
         parsed = urlparse(url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("HTTP adapter URL must be http(s)://host[:port]/path")
+        if (
+            bearer_token
+            and parsed.scheme == "http"
+            and not allow_insecure_http
+            and not _is_loopback(parsed.hostname)
+        ):
+            raise ValueError(
+                "refusing to send a bearer token over plain http:// to a non-loopback host; "
+                "use https:// or pass --allow-insecure-http"
+            )
         self.url = url
         # never use netloc: it may carry user:password@, which would end up in reports
         host = f"[{parsed.hostname}]" if ":" in (parsed.hostname or "") else parsed.hostname
@@ -92,6 +104,15 @@ class HttpAdapter:
             return _coerce(json.loads(bytes(body)))
         except ValueError as exc:
             raise AdapterError(f"invalid JSON body: {exc}") from exc
+
+
+def _is_loopback(host: str) -> bool:
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _coerce(raw: Any) -> RagResponse:
