@@ -12,4 +12,10 @@ services:
       toy-rag: {condition: service_healthy}
     command: ["run", "--dataset", "data/mini_dataset.jsonl", "--http", "http://toy-rag:8808/query",
               "--name", "compose_demo", "--out", "out/compose_demo.json"]
-    volumes: ["./out:/app/out"]
+    # Named volume, not a ./out bind mount: a bind mount is created root-owned on the host and the
+    # container runs as uid 10001, so writes failed. A fresh named volume copies the image's
+    # /app/out (owned by appuser). Fetch results with: docker compose cp eval:/app/out ./out
+    volumes: ["eval-out:/app/out"]
+
+volumes:
+  eval-out:

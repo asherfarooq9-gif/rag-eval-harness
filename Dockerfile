@@ -1,4 +1,5 @@
-FROM python:3.13-slim AS base
+# python:3.13-slim, linux/amd64 + other platforms index digest resolved from Docker Hub 2026-12-19
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
 COPY requirements.txt .

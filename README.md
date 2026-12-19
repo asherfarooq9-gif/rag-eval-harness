@@ -158,7 +158,11 @@ bandit -r src -q               # clean (3 low-severity random-for-bootstrap find
 pip-audit -r requirements.txt  # no known vulnerabilities at time of run
 ```
 CI (`.github/workflows/ci.yml`) runs these plus an offline regression gate on the demo.
-Docker: `Dockerfile` (non-root, slim, healthcheck) and `docker-compose.yml` (toy RAG + evaluator over HTTP); see the build status in the project report, not claimed here.
+Docker: `Dockerfile` (non-root, slim, healthcheck) and `docker-compose.yml` (toy RAG + evaluator over HTTP); the base image is pinned by digest (`python:3.13-slim@sha256:608ead88...`, resolved 2026-12-19 from the Docker Hub registry; refresh it deliberately when updating Python).
+
+Compose writes results to a **named volume** (`eval-out`), not a `./out` bind mount: a bind mount is created root-owned by the Docker daemon while the container runs as uid 10001, so the evaluator could not write. Copy results out with `docker compose cp eval:/app/out ./out`. If you prefer a bind mount, run `mkdir -p out && sudo chown 10001 out` first.
+
+**UNVERIFIED:** this sandbox has the Docker CLI but no Docker daemon, so the image build and `docker compose up` were not run here; only `docker compose config` (syntax) and the registry digest lookup were checked.
 
 ## Limitations
 
