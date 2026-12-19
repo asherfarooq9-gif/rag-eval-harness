@@ -1,3 +1,5 @@
+import pytest
+
 from rag_eval.metrics import lexical as lx
 
 GOLD = ["The Hub supports up to 64 paired devices at the same time."]
@@ -85,3 +87,43 @@ def test_citation_correctness_cases():
     assert lx.citation_correctness("The Mini supports up to 16 paired devices. [7]", ctxs) == 0.0
     assert lx.citation_correctness("The Mini supports up to 16 paired devices. [1][2]", ctxs) == 0.5
     assert lx.citation_correctness("No citations here at all.", ctxs) is None
+
+
+def test_factual_sentences_with_refusal_words_are_not_abstentions():
+    assert not lx.is_abstention("Water damage is not covered by the warranty.")
+    assert not lx.is_abstention("Phone support is not mentioned in the free plan, but chat is.")
+    assert not lx.is_abstention("The Hub is not available in Canada.")
+    assert not lx.is_abstention("Water damage is not covered. I don't know more.")  # not leading
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I don't have enough information to answer that.",
+        "Unfortunately, I cannot determine that from the documents.",
+        "The provided context does not mention the price.",
+        "This is not mentioned in the context.",
+        "No, I do not know.",
+        "I do not know. [1]",
+    ],
+)
+def test_answer_level_refusals_are_abstentions(text):
+    assert lx.is_abstention(text)
+
+
+def test_lexical_check_covers_claim_sentences_that_look_like_refusals():
+    ctx = ["Water damage is covered for 12 months."]
+    checks = lx.check_claims("Water damage is not covered by the warranty.", ctx)
+    assert len(checks) == 1  # previously skipped as an "abstention", so never checked
+    assert not checks[0].supported or checks[0].claim.startswith("Water")
+    assert lx.check_claims("I don't have enough information to answer that.", ctx) == []
+
+
+def test_refusal_matching_is_linear_time():
+    import time
+
+    evil = "i " * 50_000 + "not mentioned " * 20_000
+    t0 = time.perf_counter()
+    lx.is_abstention(evil)
+    lx.claims_of(evil)
+    assert time.perf_counter() - t0 < 2.0

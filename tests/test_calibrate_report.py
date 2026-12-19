@@ -28,7 +28,7 @@ def test_calibrate_lexical_and_fake_judge_run(calibration_file):
     assert lex.rater == "lexical" and fake.rater == "judge:fake"
     assert lex.faithful.n == 30 and fake.relevant.n == 30
     # measured, deterministic values (regression guard for the documented README numbers)
-    assert round(lex.faithful.kappa or 0, 2) == 0.31
+    assert round(lex.faithful.kappa or 0, 2) == 0.37
     assert round(lex.relevant.kappa or 0, 2) == 0.21
 
 

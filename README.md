@@ -13,7 +13,7 @@ Why it exists: RAG demos are judged by eyeballing a few answers. This harness tu
 | Hallucination rate | Share of answers containing at least one unsupported claim | same, from judge claims |
 | Answer relevance | Token F1 vs `reference_answer`, else question-term coverage | LLM score 1-5, rescaled to 0-1 |
 | Citation correctness | Share of `[n]` markers whose sentence is supported by context `n` | same (lexical) |
-| Abstention accuracy | Did the system refuse exactly when `should_abstain` is true (phrase-based refusal detector) | same |
+| Abstention accuracy | Did the system refuse exactly when `should_abstain` is true (phrase-based detector: the answer's leading sentence must be a refusal; "X is not covered..." is a claim, not a refusal) | same |
 | Latency p50 / p95 | `perf_counter` around each adapter call | same |
 | Cost estimate | Pluggable hook `RagResponse -> USD`; default uses reported token usage or ~4 chars/token | same |
 
@@ -120,9 +120,9 @@ Measured here (offline), 30 items, kappa with 95% bootstrap interval:
 
 | Rater | Property | Agreement | Cohen's kappa | 95% CI |
 |---|---|---|---|---|
-| lexical baseline | faithful | 0.67 | 0.31 | [0.03, 0.59] |
+| lexical baseline | faithful | 0.70 | 0.37 | [0.12, 0.66] |
 | lexical baseline | relevant | 0.70 | 0.21 | [-0.15, 0.59] |
-| fake judge (test double) | faithful | 0.67 | 0.31 | [0.03, 0.59] |
+| fake judge (test double) | faithful | 0.70 | 0.37 | [0.12, 0.66] |
 
 How to read it: the lexical baseline has only fair agreement with me, and it is *meant* to look weak on this set because half the negatives were written to defeat token overlap (it accepts "has a backup battery", "free plan keeps 90 days", "sells anonymised data"). The set is adversarial, so these kappas are pessimistic for ordinary traffic. The labels are one person's (mine), not inter-annotator, and n=30 gives intervals this wide. **No real LLM judge has been calibrated here.** Re-run `calibrate` whenever you change judge model or prompt, and only trust judge numbers if kappa is acceptable for you.
 
@@ -138,7 +138,7 @@ How to read it: the lexical baseline has only fair agreement with me, and it is 
 | Answer relevance | 0.736 | 0.736 | 0 | [0, 0] | difference not significant |
 | Citation correctness | 1.000 | 1.000 | 0 | [0, 0] | difference not significant |
 | Abstention accuracy | 0.933 | 0.833 | -0.100 | [-0.200, 0] | difference not significant |
-| Latency (mean) | ~0.1 ms | ~0.2 ms | +0.08 ms | CI excludes 0 | statistically detectable, practically irrelevant |
+| Latency (mean) | 0.22 ms | 0.25 ms | +0.03 ms | [-0.02, +0.06] ms | difference not significant (timing is noisy; an earlier run showed an excluded-0 CI) |
 
 **Honest reading:** on this dataset the two chunk sizes are indistinguishable. Do not conclude "chunk size does not matter": 30 questions, one corpus and an extractive generator can only detect large effects, and the CIs above are wide (abstention accuracy: a 10-point drop whose interval still touches 0). Other caveats:
 

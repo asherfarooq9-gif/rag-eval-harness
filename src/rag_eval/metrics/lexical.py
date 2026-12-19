@@ -27,19 +27,53 @@ MATCH_THRESHOLD = 0.6
 SUPPORT_THRESHOLD = 0.7
 MIN_CLAIM_TOKENS = 1
 
-_ABSTAIN_RE = re.compile(
-    r"\b(i (do not|don't|dont) know|i cannot|i can't|i am unable|i'm unable|"
-    r"(do not|don't) have (enough )?(information|data)|not enough information|"
-    r"no (relevant |such )?information|cannot (be )?(find|found|determine|answer)|"
-    r"unable to (find|answer|determine)|not (mentioned|specified|covered|provided|stated)|"
-    r"(is|are) not (available|documented)|no mention)\b",
+# Answer-level refusal phrases. Each pattern is anchored at the START of a sentence (re.match),
+# optionally after a short softener, so "Water damage is not covered ..." (a claim about the
+# product) is not mistaken for a refusal. Only literal alternations and bounded gaps are used,
+# so matching is linear in the sentence length (no nested or overlapping quantifiers).
+_SOFTENER = r"(?:(?:sorry|unfortunately|apologies|i'm afraid|i am afraid)[,.:;]?\s+)?"
+_SOURCE = r"(?:the |these |this |my |any )?(?:provided |given |available |retrieved )?"
+_SOURCE_NOUN = (
+    r"(?:context|contexts|documents?|documentation|sources?|passages?|material|materials)"
+)
+_REFUSAL_RE = re.compile(
+    _SOFTENER + r"(?:"
+    r"i (?:do not|don't|dont) (?:know|have (?:enough |any |sufficient )?(?:information|data))"
+    r"|i (?:cannot|can't|can not|am unable to|'m unable to|am not able to) "
+    r"(?:find|answer|determine|say|tell|help with)"
+    r"|i'm unable to"
+    r"|there is (?:not enough|no (?:relevant |such |available )?) ?information"
+    r"|there's (?:not enough|no (?:relevant |such |available )?) ?information"
+    r"|(?:not enough|insufficient|no (?:relevant |such )?) ?information (?:is |was )?"
+    r"(?:available|provided|to answer)"
+    r"|no (?:relevant |such )?information (?:is |was |can be )?(?:found|available|provided)"
+    r"|" + _SOURCE + _SOURCE_NOUN + r" (?:does not|do not|doesn't|don't|did not|didn't) "
+    r"(?:contain|mention|specify|provide|say|state|cover|include|have|answer)"
+    r"|(?:this|that|it) (?:is|was) not (?:mentioned|specified|covered|stated|provided|documented)"
+    r" in " + _SOURCE + _SOURCE_NOUN + r"|(?:the )?(?:answer|information) "
+    r"(?:cannot|can't|can not) be (?:found|determined)"
+    r")",
     re.IGNORECASE,
 )
+_REFUSAL_SENTENCE_MAX_CHARS = 400  # a long sentence that merely starts like a refusal is a claim
+
+
+def _is_refusal_sentence(sentence: str) -> bool:
+    text = strip_citations(sentence).strip()
+    # drop a leading "No," / "Sorry," style interjection handled by the softener
+    text = text.removeprefix("No, ").removeprefix("no, ")
+    return len(text) <= _REFUSAL_SENTENCE_MAX_CHARS and bool(_REFUSAL_RE.match(text))
 
 
 def is_abstention(answer: str) -> bool:
-    """True if the answer declines to answer. Phrase-based, so unusual wording is missed."""
-    return bool(_ABSTAIN_RE.search(answer))
+    """True if the answer as a whole declines to answer: its leading sentence is a refusal.
+
+    Phrase-based and anchored, so unusual wording is missed, but a sentence that merely states a
+    fact with "not covered"/"not mentioned" in it (``Water damage is not covered ...``) is not
+    a refusal.
+    """
+    sents = split_sentences(strip_citations(answer))
+    return bool(sents) and _is_refusal_sentence(sents[0])
 
 
 def _match(ctx_tokens: list[str], gold_tokens: list[str]) -> float:
@@ -83,7 +117,7 @@ def claims_of(answer: str) -> list[str]:
     """Sentences of the answer that make a checkable statement (non-abstaining, non-trivial)."""
     out = []
     for sent in split_sentences(answer):
-        if is_abstention(sent):
+        if _is_refusal_sentence(sent):
             continue
         if len(content_tokens(strip_citations(sent))) >= MIN_CLAIM_TOKENS:
             out.append(sent)
