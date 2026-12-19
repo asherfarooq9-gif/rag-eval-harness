@@ -48,6 +48,8 @@ def _match(ctx_tokens: list[str], gold_tokens: list[str]) -> float:
     A large chunk that fully contains the gold span scores high via coverage of gold; a small
     chunk that sits inside the gold span scores high via coverage of the chunk.
     """
+    if not ctx_tokens or not gold_tokens:
+        return 0.0  # nothing to compare: an empty side must never count as a perfect match
     cset, gset = set(ctx_tokens), set(gold_tokens)
     return max(coverage(gold_tokens, cset), coverage(ctx_tokens, gset))
 
