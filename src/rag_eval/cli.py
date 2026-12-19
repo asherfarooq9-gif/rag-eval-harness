@@ -91,7 +91,6 @@ def cmd_schema(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
-    path = Path(args.dataset)
     fail_under = parse_thresholds(args.fail_under or [])
     fail_over = parse_thresholds(args.fail_over or [])
     validate_thresholds(fail_under, fail_over)  # fail fast: before spending time or judge budget

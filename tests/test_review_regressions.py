@@ -69,3 +69,12 @@ def test_cli_invalid_threshold_metric_fails_before_running(tmp_path, mini_datase
     rc = main(["run", "--dataset", str(mini_dataset), "--callable", "m:f", "--name", "n",
                "--out", str(tmp_path / "o.json"), "--fail-under", "context_recal=0.9"])  # fmt: skip
     assert rc == 1 and not called
+
+
+def test_unpriced_run_reports_cost_as_unavailable(tmp_path, mini_dataset, monkeypatch):
+    import json
+
+    out = tmp_path / "o.json"
+    rc = main(["run", "--dataset", str(mini_dataset), "--callable", "toy_rag:small_chunks",
+               "--name", "n", "--out", str(out)])  # fmt: skip
+    assert rc == 0 and json.loads(out.read_text())["aggregate"]["cost_usd"] is None
