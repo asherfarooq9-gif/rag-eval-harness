@@ -57,7 +57,7 @@ rag-eval run --dataset my.jsonl --http http://localhost:8000/query --name v1 --o
 rag-eval run --dataset my.jsonl --callable mypkg.rag:answer --python-path . --name v1 --out out/v1.json
 ```
 
-The callable adapter imports and runs your module (like `python -m`); only point it at code you trust.
+The callable adapter imports and runs your module (like `python -m`); only point it at code you trust. `--help` and a stderr notice say so. `--python-path` is *appended* to `sys.path` (never prepended), so it cannot shadow stdlib modules.
 
 ### Commands
 

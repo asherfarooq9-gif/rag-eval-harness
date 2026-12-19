@@ -65,6 +65,12 @@ def _adapter(args: argparse.Namespace, settings: Settings) -> Adapter:
         return HttpAdapter(
             args.http, settings.http_timeout_s, settings.http_max_response_bytes, token
         )
+    print(
+        f"notice: importing and running local code from {args.callable!r}"
+        + (f" (python path {args.python_path!r})" if args.python_path else "")
+        + "; only use code you trust",
+        file=sys.stderr,
+    )
     return load_callable(args.callable, Path(args.python_path) if args.python_path else None)
 
 
@@ -207,8 +213,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dataset", required=True)
     target = s.add_mutually_exclusive_group(required=True)
     target.add_argument("--http", metavar="URL", help="POST {'question'} -> {'answer','contexts'}")
-    target.add_argument("--callable", metavar="MODULE:FUNC", help="python callable adapter")
-    s.add_argument("--python-path", help="directory to add to sys.path for --callable")
+    target.add_argument(
+        "--callable",
+        metavar="MODULE:FUNC",
+        help="python callable adapter. WARNING: imports and runs local code "
+        "(arbitrary code execution); only use code you trust",
+    )
+    s.add_argument(
+        "--python-path",
+        help="directory APPENDED to sys.path for --callable "
+        "(never prepended, so it cannot shadow stdlib). WARNING: code in it runs "
+        "with your privileges",
+    )
     s.add_argument("--name", required=True)
     s.add_argument("--mode", choices=["lexical", "judge"], default="lexical")
     s.add_argument("--out", required=True)

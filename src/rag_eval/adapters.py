@@ -122,7 +122,9 @@ def load_callable(spec: str, search_path: Path | None = None) -> CallableAdapter
         raise ValueError("callable spec must look like 'package.module:function'")
     module_name, func_name = spec.split(":")
     if search_path is not None and str(search_path) not in sys.path:
-        sys.path.insert(0, str(search_path))
+        # append, never prepend: a directory of the user's own code must not be able to shadow
+        # stdlib or already-installed modules
+        sys.path.append(str(search_path))
     module = importlib.import_module(module_name)
     fn = getattr(module, func_name, None)
     if not callable(fn):
