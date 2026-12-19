@@ -15,7 +15,7 @@ from .adapters import Adapter, AdapterError, HttpAdapter, load_callable
 from .calibrate import calibrate, load_calibration
 from .compare import compare_runs, pairwise_judge
 from .dataset import DatasetError, item_schema, load_dataset
-from .gate import GateCheck, check_gate, parse_thresholds
+from .gate import GateCheck, check_gate, parse_thresholds, validate_thresholds
 from .judge import JudgeClient, JudgeError, build_provider
 from .logging_setup import configure_logging
 from .models import RunResult
@@ -92,6 +92,9 @@ def cmd_schema(args: argparse.Namespace, settings: Settings) -> int:
 
 def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
     path = Path(args.dataset)
+    fail_under = parse_thresholds(args.fail_under or [])
+    fail_over = parse_thresholds(args.fail_over or [])
+    validate_thresholds(fail_under, fail_over)  # fail fast: before spending time or judge budget
     items = load_dataset(path, settings.max_dataset_bytes, settings.max_dataset_items)
     judge = _judge(settings) if args.mode == "judge" else None
     cost_fn = make_cost_fn(settings.price_in_per_1k, settings.price_out_per_1k)
@@ -105,9 +108,7 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
     print(f"wrote {out}")
     for k, v in run.aggregate.items():
         print(f"  {k:22s} {'n/a' if v is None else f'{v:.4f}'}")
-    checks = check_gate(
-        run, parse_thresholds(args.fail_under or []), parse_thresholds(args.fail_over or [])
-    )
+    checks = check_gate(run, fail_under, fail_over)
     if args.report_dir:
         _write_reports(Path(args.report_dir), run.meta.name, run=run, gate=checks or None)
     return 0 if _print_gate(checks) else 2

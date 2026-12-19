@@ -30,21 +30,27 @@ def parse_thresholds(specs: list[str]) -> dict[str, float]:
     return out
 
 
+def validate_thresholds(fail_under: dict[str, float], fail_over: dict[str, float]) -> None:
+    """Reject unknown metric names. Call before a long run so a typo cannot waste it."""
+    for flag, thresholds, allowed in (
+        ("--fail-under", fail_under, HIGHER_IS_BETTER),
+        ("--fail-over", fail_over, LOWER_IS_BETTER),
+    ):
+        for metric in thresholds:
+            if metric not in allowed:
+                raise ValueError(
+                    f"{flag} cannot be used with {metric!r}; valid: {', '.join(allowed)}"
+                )
+
+
 def check_gate(
     run: RunResult, fail_under: dict[str, float], fail_over: dict[str, float]
 ) -> list[GateCheck]:
     """A missing metric value (None) FAILS the gate: silence must not look like success."""
+    validate_thresholds(fail_under, fail_over)
     checks: list[GateCheck] = []
-    for kind, thresholds, allowed in (
-        ("under", fail_under, HIGHER_IS_BETTER),
-        ("over", fail_over, LOWER_IS_BETTER),
-    ):
+    for kind, thresholds in (("under", fail_under), ("over", fail_over)):
         for metric, thr in thresholds.items():
-            if metric not in allowed:
-                flag = "--fail-under" if kind == "under" else "--fail-over"
-                raise ValueError(
-                    f"{flag} cannot be used with {metric!r}; valid: {', '.join(allowed)}"
-                )
             val = run.aggregate.get(metric)
             ok = val is not None and (val >= thr if kind == "under" else val <= thr)
             checks.append(GateCheck(metric, val, thr, kind, ok))
