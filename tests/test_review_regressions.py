@@ -78,3 +78,21 @@ def test_unpriced_run_reports_cost_as_unavailable(tmp_path, mini_dataset, monkey
     rc = main(["run", "--dataset", str(mini_dataset), "--callable", "toy_rag:small_chunks",
                "--name", "n", "--out", str(out)])  # fmt: skip
     assert rc == 0 and json.loads(out.read_text())["aggregate"]["cost_usd"] is None
+
+
+def test_cli_missing_callable_module_is_clean_error(tmp_path, mini_dataset, capsys):
+    rc = main(["run", "--dataset", str(mini_dataset), "--callable", "nomodule_xyz:fn", "--name",
+               "n", "--out", str(tmp_path / "o.json")])  # fmt: skip
+    assert rc == 1 and "error:" in capsys.readouterr().err
+
+
+def test_cli_bad_env_settings_is_clean_error(monkeypatch, capsys):
+    monkeypatch.setenv("RAG_EVAL_LOG_LEVEL", "NOPE")
+    assert main(["schema"]) == 1
+    assert "error:" in capsys.readouterr().err
+
+
+def test_cli_usage_error_exits_1_not_2(capsys):
+    with pytest.raises(SystemExit) as ei:
+        main(["run", "--bogus"])
+    assert ei.value.code == 1  # 2 is reserved for "regression gate failed"

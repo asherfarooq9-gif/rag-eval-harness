@@ -7,6 +7,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 from pydantic import ValidationError
 
@@ -94,9 +95,12 @@ def cmd_run(args: argparse.Namespace, settings: Settings) -> int:
     fail_under = parse_thresholds(args.fail_under or [])
     fail_over = parse_thresholds(args.fail_over or [])
     validate_thresholds(fail_under, fail_over)  # fail fast: before spending time or judge budget
+    path = Path(args.dataset)
     items = load_dataset(path, settings.max_dataset_bytes, settings.max_dataset_items)
     judge = _judge(settings) if args.mode == "judge" else None
-    cost_fn = make_cost_fn(settings.price_in_per_1k, settings.price_out_per_1k)
+    priced = settings.price_in_per_1k > 0 or settings.price_out_per_1k > 0
+    # unpriced runs report cost as n/a instead of a misleading 0.0
+    cost_fn = make_cost_fn(settings.price_in_per_1k, settings.price_out_per_1k) if priced else None
     run = evaluate(
         items, _adapter(args, settings), name=args.name, dataset_name=path.name,
         judge=judge, cost_fn=cost_fn,
@@ -182,7 +186,7 @@ def cmd_calibrate(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="rag-eval", description=__doc__)
+    p = _Parser(prog="rag-eval", description=__doc__)
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -236,13 +240,20 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        # argparse exits 2 by default, but 2 means "regression gate failed" here
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    settings = Settings()
-    configure_logging(settings.log_level)
     try:
+        settings = Settings()
+        configure_logging(settings.log_level)
         return int(args.fn(args, settings))
-    except (DatasetError, AdapterError, JudgeError, ValueError, OSError) as exc:
+    except (DatasetError, AdapterError, JudgeError, ValueError, OSError, ImportError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
