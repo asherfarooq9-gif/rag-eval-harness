@@ -1,7 +1,13 @@
-"""Configuration via environment (prefix ``RAG_EVAL_``) or a local ``.env`` file."""
+"""Configuration via environment (prefix ``RAG_EVAL_``).
+
+A ``.env`` file is NOT read implicitly (a checkout in CI may be untrusted). Pass ``--env-file
+PATH`` or set ``RAG_EVAL_LOAD_DOTENV=1`` to load ``./.env``.
+"""
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr
@@ -9,7 +15,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="RAG_EVAL_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="RAG_EVAL_", env_file=None, extra="ignore")
 
     judge_provider: Literal["fake", "anthropic", "openai"] = "fake"
     anthropic_api_key: SecretStr | None = None
@@ -32,3 +38,12 @@ class Settings(BaseSettings):
 
     seed: int = 0
     log_level: str = "WARNING"
+
+
+def load_settings(env_file: str | None = None) -> Settings:
+    """Build Settings, reading a dotenv file only when explicitly requested."""
+    if env_file is None and os.environ.get("RAG_EVAL_LOAD_DOTENV") == "1":
+        env_file = ".env"
+    if env_file is not None and not Path(env_file).is_file():
+        raise ValueError(f"env file not found: {env_file}")
+    return Settings(_env_file=env_file)  # type: ignore[call-arg]

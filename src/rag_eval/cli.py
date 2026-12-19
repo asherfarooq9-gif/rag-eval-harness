@@ -22,7 +22,7 @@ from .logging_setup import configure_logging
 from .models import RunResult
 from .report import render_calibration_markdown, render_html, render_markdown
 from .runner import evaluate, make_cost_fn
-from .settings import Settings
+from .settings import Settings, load_settings
 
 MAX_RESULTS_BYTES = 50_000_000
 
@@ -195,6 +195,12 @@ def cmd_calibrate(args: argparse.Namespace, settings: Settings) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = _Parser(prog="rag-eval", description=__doc__)
     p.add_argument("--version", action="version", version=__version__)
+    p.add_argument(
+        "--env-file",
+        metavar="PATH",
+        help="read RAG_EVAL_* settings from this dotenv file. ./.env is never read implicitly "
+        "(set RAG_EVAL_LOAD_DOTENV=1 to opt in)",
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("validate", help="validate a JSONL dataset against the JSON Schema")
@@ -273,7 +279,7 @@ class _Parser(argparse.ArgumentParser):
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        settings = Settings()
+        settings = load_settings(args.env_file)
         configure_logging(settings.log_level)
         return int(args.fn(args, settings))
     except (DatasetError, AdapterError, JudgeError, ValueError, OSError, ImportError) as exc:
