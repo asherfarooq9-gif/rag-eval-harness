@@ -197,7 +197,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("schema", help="print the dataset item JSON Schema")
     s.set_defaults(fn=cmd_schema)
 
-    thresholds = argparse.ArgumentParser(add_help=False)
+    thresholds = _Parser(add_help=False)
     thresholds.add_argument("--fail-under", action="append", metavar="METRIC=MIN",
                             help="exit 2 if a higher-is-better metric is below MIN")  # fmt: skip
     thresholds.add_argument("--fail-over", action="append", metavar="METRIC=MAX",
