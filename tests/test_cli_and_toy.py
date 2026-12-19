@@ -115,3 +115,15 @@ def test_toy_server_rejects_bad_requests():
         assert conn.getresponse().status == 400
     finally:
         srv.shutdown()
+
+
+def test_report_name_cannot_escape_report_dir(tmp_path, mini_dataset):
+    from rag_eval.cli import safe_stem
+
+    assert "/" not in safe_stem("../../etc/x") and safe_stem("..") == "report"
+    out = tmp_path / "r.json"
+    run_cli("run", "--dataset", mini_dataset, "--callable", "toy_rag:small_chunks",
+            "--name", "../../evil", "--out", out)  # fmt: skip
+    assert run_cli("report", out, "--report-dir", tmp_path / "rep") == 0
+    assert len(list((tmp_path / "rep").iterdir())) == 2
+    assert not (tmp_path.parent / "evil.md").exists()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -34,7 +35,17 @@ def _load_run(path: Path) -> RunResult:
         raise ValueError(f"{path}: not a valid results file ({exc.error_count()} errors)") from exc
 
 
+_UNSAFE_STEM = re.compile(r"[^A-Za-z0-9_.-]+")
+
+
+def safe_stem(name: str) -> str:
+    """Make a run name safe as a file name. Names inside results files are untrusted, so a
+    name like ``../../x`` must not be able to write outside the report directory."""
+    return _UNSAFE_STEM.sub("_", name).strip(".") or "report"
+
+
 def _write_reports(report_dir: Path, stem: str, **kwargs: object) -> None:
+    stem = safe_stem(stem)
     report_dir.mkdir(parents=True, exist_ok=True)
     (report_dir / f"{stem}.md").write_text(render_markdown(**kwargs), encoding="utf-8")  # type: ignore[arg-type]
     (report_dir / f"{stem}.html").write_text(render_html(**kwargs), encoding="utf-8")  # type: ignore[arg-type]
