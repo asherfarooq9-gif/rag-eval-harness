@@ -50,6 +50,8 @@ def load_dataset(
                 obj = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise DatasetError(f"{path}:{lineno}: invalid JSON ({exc.msg})") from exc
+            except RecursionError as exc:
+                raise DatasetError(f"{path}:{lineno}: JSON nested too deeply") from exc
             errors = sorted(validator.iter_errors(obj), key=lambda e: list(e.path))
             if errors:
                 first = errors[0]
