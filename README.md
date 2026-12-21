@@ -184,4 +184,4 @@ Compose writes results to a **named volume** (`eval-out`), not a `./out` bind mo
 
 ## Layout
 
-`src/rag_eval/` library (`adapters`, `dataset`, `metrics/lexical`, `judge`, `runner`, `compare`, `gate`, `calibrate`, `report`, `cli`) - `examples/toy_rag/` demo system - `data/` mini dataset + calibration set - `docs/DECISIONS.md`, `docs/INTERVIEW_NOTES.md`.
+`src/rag_eval/` library (`adapters`, `dataset`, `metrics/lexical`, `judge`, `runner`, `compare`, `gate`, `calibrate`, `report`, `cli`) - `examples/toy_rag/` demo system - `data/` mini dataset + calibration set - `docs/DECISIONS.md`.
